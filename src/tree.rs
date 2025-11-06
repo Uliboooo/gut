@@ -22,9 +22,15 @@ pub struct File {
 }
 
 impl File {
-    fn p_vec2vec_file(value: Vec<PathBuf>) -> Vec<File> {
+    fn p_vec2vec_file<S: Copy + AsRef<str>>(value: Vec<PathBuf>, ignore_exe: Vec<S>) -> Vec<File> {
         value
             .iter()
+            .filter(|s| {
+                !ignore_exe.iter().any(|p| {
+                    let extension = s.extension().unwrap_or_default();
+                    extension == p.as_ref()
+                })
+            })
             .map(|p| Self {
                 name: p.as_path().to_string_lossy().to_string(),
                 files: Vec::new(),
@@ -52,7 +58,7 @@ impl File {
             format!("{}│  ", prefix)
         };
 
-        let last_idx = self.files.len().checked_sub(1).unwrap_or(0);
+        let last_idx = self.files.len().saturating_sub(1);
         for (i, file) in self.files.iter().enumerate() {
             file.fmt_recursive(f, &child_prefix, i == last_idx)?;
         }
@@ -68,7 +74,7 @@ impl Display for File {
             .to_string_lossy()
             .to_string();
         writeln!(f, "{}", display_name)?; // Print the root name first
-        let last_idx = self.files.len().checked_sub(1).unwrap_or(0);
+        let last_idx = self.files.len().saturating_sub(1);
         for (i, file) in self.files.iter().enumerate() {
             file.fmt_recursive(f, "", i == last_idx)?;
         }
@@ -77,17 +83,27 @@ impl Display for File {
 }
 
 impl File {
-    pub fn load<P: AsRef<Path>>(root_path: P) -> Result<Self, Error> {
+    pub fn load<P: AsRef<Path>, S: Copy + AsRef<str>>(
+        root_path: P,
+        ignore_exe: Vec<S>,
+        ignore_folder: Vec<S>,
+    ) -> Result<Self, Error> {
         let (dirs, f): (Vec<_>, Vec<_>) = fs::read_dir(&root_path)?
             .filter_map(|f| f.ok().map(|p| p.path()))
             .partition(|p| p.is_dir());
         let mut x = dirs
             .iter()
-            .map(|p| Self::load(p))
+            .filter(|p| {
+                !ignore_folder
+                    .iter()
+                    .any(|s| s.as_ref() == p.file_name().unwrap().to_str().unwrap())
+            })
+            .map(|p| Self::load(p, ignore_exe.clone(), ignore_folder.clone()))
             .filter_map(|f| f.ok())
             .collect::<Vec<_>>();
-        let y = Self::p_vec2vec_file(f);
-        let _lst = x.extend(y);
+        let y = Self::p_vec2vec_file(f, ignore_exe.clone());
+
+        x.extend(y);
         Ok(Self {
             name: root_path.as_ref().to_string_lossy().to_string(),
             files: x,
@@ -102,7 +118,20 @@ mod tests {
     #[test]
     fn gene_f_tree() {
         let c = std::env::current_dir().unwrap();
-        let res = File::load(c);
+        let res = File::load(c, vec![""], vec![""]);
+        println!("{}", res.unwrap());
+    }
+    #[test]
+    fn gene_f_tree_with_ignore_folder() {
+        let c = std::env::current_dir().unwrap();
+        let res = File::load(c, vec![""], vec!["target", ".git"]);
+        println!("{}", res.unwrap());
+    }
+
+    #[test]
+    fn gene_f_tree_with_ignore_exe() {
+        let c = std::env::current_dir().unwrap();
+        let res = File::load(c, vec!["md"], vec![""]);
         println!("{}", res.unwrap());
     }
 }
