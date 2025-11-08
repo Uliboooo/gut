@@ -1,10 +1,14 @@
 [package]
-name = "gut"
+name = "gut_exp_codebase"
 version = "0.1.0"
 edition = "2024"
 authors = ["Uliboooo <uliboulibo@gmail.com>"]
 description = "`gut` is a command-line tool that generates a directory tree structure and concatenates the contents of the files within that structure. It's useful for send code base to AI."
 license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "gute"
+path = "src/main.rs"
 
 [dependencies]
 clap = {version="4.5.51", features = ["derive"]}

@@ -5,6 +5,11 @@ use std::{io::Write, path::PathBuf};
 use clap::Parser;
 
 #[derive(Debug, Parser)]
+#[command(
+    name = "gute",
+    version,
+    about = "export file tree and codebase to one string for AI."
+)]
 struct Cli {
     #[arg(help = "specialy path")]
     path: Option<String>,

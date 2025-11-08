@@ -2,12 +2,12 @@
 
 ** this README is written by gemini, but i checked it. **
 
-`gut` is a command-line tool that generates a directory tree structure and concatenates the contents of the files within that structure. It's useful for send code base to AI.
+`gute` is a command-line tool that generates a directory tree structure and concatenates the contents of the files within that structure. It's useful for send code base to AI.
 
 ## Usage
 
 ```
-Usage: gut [OPTIONS] [PATH]
+Usage: gute [OPTIONS] [PATH]
 
 Arguments:
   [PATH]  specialy path
@@ -34,32 +34,32 @@ Options:
 *   To display the structure and content of the current directory, run:
 
     ```bash
-    gut
+    gute
     ```
 
 *   To process a specific directory, provide the path:
 
     ```bash
 
-    gut ./my-project
+    gute ./my-project
     ```
 
 *   To ignore certain file extensions, use the `-e` or `--ignore-ext` option:
 
     ```bash
-    gut -e png jpg gif
+    gute -e png jpg gif
     ```
 
 *   To ignore specific directories, use the `-f` or `--ignore-dir` option:
 
     ```bash
-    gut -f node_modules target
+    gute -f node_modules target
     ```
 
 *   To save the output to a file, use the `-o` or `--out` option:
 
     ```bash
-    gut -o output.txt
+    gute -o output.txt
     ```
 
 ## License
