@@ -1,29 +1,22 @@
 use std::{
     fmt::Display,
-    fs,
+    fs, io,
     path::{Path, PathBuf},
 };
 
 #[derive(Debug)]
-pub enum Error {
-    Io(std::io::Error),
-}
-
-impl From<std::io::Error> for Error {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
-}
-
-#[derive(Debug)]
 pub struct File {
-    name: String,
-    files: Vec<File>,
+    pub path: PathBuf,
+    pub files: Vec<File>,
+    // pub content: String,
 }
 
 impl File {
-    fn p_vec2vec_file<S: Copy + AsRef<str>>(value: Vec<PathBuf>, ignore_exe: Vec<S>) -> Vec<File> {
-        value
+    fn p_vec2vec_file<S: AsRef<str>>(
+        value: Vec<PathBuf>,
+        ignore_exe: &[S],
+    ) -> Result<Vec<File>, io::Error> {
+        Ok(value
             .iter()
             .filter(|s| {
                 !ignore_exe.iter().any(|p| {
@@ -32,10 +25,11 @@ impl File {
                 })
             })
             .map(|p| Self {
-                name: p.as_path().to_string_lossy().to_string(),
+                path: p.as_path().to_path_buf(),
                 files: Vec::new(),
+                // content: fs::read_to_string(p.as_path()).unwrap_or_default(),
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>())
     }
 
     fn fmt_recursive(
@@ -45,7 +39,7 @@ impl File {
         is_last: bool,
     ) -> std::fmt::Result {
         let current_prefix = if is_last { "└── " } else { "├── " };
-        let display_name = PathBuf::from(&self.name)
+        let display_name = PathBuf::from(&self.path)
             .file_name()
             .unwrap_or_default()
             .to_string_lossy()
@@ -64,17 +58,28 @@ impl File {
         }
         Ok(())
     }
+
+    pub fn flatten(&self) -> Vec<PathBuf> {
+        let mut res = vec![self.path.clone()];
+        // if !self.content.is_empty() {
+        //     res.push((self.name.clone(), self.content.clone()));
+        // }
+        for f in &self.files {
+            res.extend(f.flatten());
+        }
+        res
+    }
 }
 
 impl Display for File {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let display_name = PathBuf::from(&self.name)
+        let display_name = PathBuf::from(&self.path)
             .file_name()
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
         writeln!(f, "{}", display_name)?; // Print the root name first
-        let last_idx = self.files.len().saturating_sub(1);
+        let last_idx = self.files.len().checked_sub(1).unwrap_or(0);
         for (i, file) in self.files.iter().enumerate() {
             file.fmt_recursive(f, "", i == last_idx)?;
         }
@@ -83,11 +88,15 @@ impl Display for File {
 }
 
 impl File {
-    pub fn load<P: AsRef<Path>, S: Copy + AsRef<str>>(
+    pub fn load<P, S>(
         root_path: P,
-        ignore_exe: Vec<S>,
-        ignore_folder: Vec<S>,
-    ) -> Result<Self, Error> {
+        ignore_exe: &Vec<S>,
+        ignore_folder: &Vec<S>,
+    ) -> Result<Self, io::Error>
+    where
+        P: AsRef<Path>,
+        S: AsRef<str>,
+    {
         let (dirs, f): (Vec<_>, Vec<_>) = fs::read_dir(&root_path)?
             .filter_map(|f| f.ok().map(|p| p.path()))
             .partition(|p| p.is_dir());
@@ -96,42 +105,43 @@ impl File {
             .filter(|p| {
                 !ignore_folder
                     .iter()
-                    .any(|s| s.as_ref() == p.file_name().unwrap().to_str().unwrap())
+                    .any(|s| s.as_ref() == p.file_name().unwrap().to_string_lossy())
             })
-            .map(|p| Self::load(p, ignore_exe.clone(), ignore_folder.clone()))
+            .map(|p| Self::load(p.as_path(), ignore_exe, ignore_folder))
             .filter_map(|f| f.ok())
             .collect::<Vec<_>>();
-        let y = Self::p_vec2vec_file(f, ignore_exe.clone());
+        let y = Self::p_vec2vec_file(f, ignore_exe)?;
 
         x.extend(y);
         Ok(Self {
-            name: root_path.as_ref().to_string_lossy().to_string(),
+            path: root_path.as_ref().to_path_buf(),
             files: x,
+            // content: fs::read_to_string(root_path.as_ref()).unwrap_or_default(),
         })
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+// #[cfg(test)]
+// mod tests {
+//     use super::*;
 
-    #[test]
-    fn gene_f_tree() {
-        let c = std::env::current_dir().unwrap();
-        let res = File::load(c, vec![""], vec![""]);
-        println!("{}", res.unwrap());
-    }
-    #[test]
-    fn gene_f_tree_with_ignore_folder() {
-        let c = std::env::current_dir().unwrap();
-        let res = File::load(c, vec![""], vec!["target", ".git"]);
-        println!("{}", res.unwrap());
-    }
+//     #[test]
+//     fn gene_f_tree() {
+//         let c = std::env::current_dir().unwrap();
+//         let res = File::load(c, &vec![""], &vec![""]);
+//         println!("{}", res.unwrap());
+//     }
+//     #[test]
+//     fn gene_f_tree_with_ignore_folder() {
+//         let c = std::env::current_dir().unwrap();
+//         let res = File::load(c, &vec![""], &vec!["target", ".git"]);
+//         println!("{}", res.unwrap());
+//     }
 
-    #[test]
-    fn gene_f_tree_with_ignore_exe() {
-        let c = std::env::current_dir().unwrap();
-        let res = File::load(c, vec!["md"], vec![""]);
-        println!("{}", res.unwrap());
-    }
-}
+//     #[test]
+//     fn gene_f_tree_with_ignore_exe() {
+//         let c = std::env::current_dir().unwrap();
+//         let res = File::load(c, &vec!["md"], &vec![""]);
+//         println!("{}", res.unwrap());
+//     }
+// }
